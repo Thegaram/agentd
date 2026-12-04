@@ -1,4 +1,6 @@
 {
+  "outputStyle": "Concise",
+  "switchModelsOnFlag": false,
   "permissions": {
     "defaultMode": "bypassPermissions",
     "deny": [
