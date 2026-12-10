@@ -5,6 +5,8 @@ import {
   readFileSync,
   writeFileSync,
   rmSync,
+  statSync,
+  utimesSync,
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -307,6 +309,26 @@ describe("seedTranscriptDir", () => {
     writeFileSync(join(src, "a.jsonl"), "changed\n");
 
     expect(readFileSync(join(dest, "a.jsonl"), "utf8")).toBe("orig\n");
+  });
+
+  // `claude --continue` resumes the newest transcript by mtime; after /clear the
+  // bucket holds an older pre-clear file, which must not tie with the newer one.
+  it("preserves mtimes so the fork resumes the newest transcript", () => {
+    const src = join(root, "src");
+    mkdirSync(src, { recursive: true });
+    const preClear = join(src, "pre-clear.jsonl");
+    writeFileSync(preClear, "old\n");
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(preClear, twoHoursAgo, twoHoursAgo);
+    writeFileSync(join(src, "post-clear.jsonl"), "new\n");
+
+    const dest = join(root, "dest");
+    seedTranscriptDir(src, dest);
+
+    const preMtime = statSync(join(dest, "pre-clear.jsonl")).mtimeMs;
+    const postMtime = statSync(join(dest, "post-clear.jsonl")).mtimeMs;
+    expect(postMtime).toBeGreaterThan(preMtime);
+    expect(preMtime).toBeCloseTo(twoHoursAgo.getTime(), -1);
   });
 
   it("throws a clear error when the source dir is missing", () => {
