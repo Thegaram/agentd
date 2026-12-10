@@ -267,7 +267,9 @@ export function seedTranscriptDir(srcDir: string, destDir: string): void {
   if (!existsSync(srcDir)) {
     throw new Error(`--fork: source transcript dir not found: ${srcDir}`);
   }
-  cpSync(srcDir, destDir, { recursive: true });
+  // Keep mtimes: `--continue` resumes the newest transcript, and a fresh copy
+  // would give every file (e.g. a pre-/clear session) the same timestamp.
+  cpSync(srcDir, destDir, { recursive: true, preserveTimestamps: true });
   chownToContainerUid(destDir);
 }
 
